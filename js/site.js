@@ -1,0 +1,67 @@
+document.querySelectorAll('.menu nav a').forEach((a) => a.addEventListener('click', () => a.closest('details').removeAttribute('open')));
+
+const form = document.querySelector('form#book');
+form?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = form.querySelector('.sent'), btn = form.querySelector('button');
+  if ('demo' in form.dataset) { out.textContent = 'This is a sample site, so nothing was sent. On a real site, this request would go straight to the company.'; return; }
+  btn.disabled = true;
+  try {
+    const r = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error(r.status);
+    out.textContent = 'Got it. We’ll call you back.'; form.reset();
+  } catch { out.textContent = 'That didn’t go through. Please call instead.'; }
+  btn.disabled = false;
+});
+const picks = [...document.querySelectorAll('[data-pick]')], answers = [...document.querySelectorAll('[data-answer]')];
+picks.forEach((b, i) => b.addEventListener('click', () => {
+  picks.forEach((p, n) => p.setAttribute('aria-pressed', n === i));
+  answers.forEach((a, n) => { a.hidden = n !== i; });
+}));
+
+// Lay the copper as the visitor scrolls: pencil outline first, metal as the tip passes.
+(() => {
+  if (!window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const run = document.querySelector('.run'), metal = run.querySelector('.metal');
+  const fits = [...document.querySelectorAll('.fit')].map((el) => ({ el, m: el.querySelector('.metal'), on: false }));
+  const end = new Set(['elbow', 'feed', 'collar']);
+  gsap.ticker.lagSmoothing(0);          // after a slow frame, catch up instead of falling behind
+  document.body.classList.add('laying');
+  let H, top, stop, start;
+  const tip = { y: 0 };
+  const measure = () => {
+    const r = run.getBoundingClientRect(); top = r.top + scrollY; H = r.height;
+    start = Math.min(H, innerHeight * .6);
+    stop = Math.min(document.documentElement.scrollHeight - innerHeight - 40, top + H - innerHeight * .62);
+    fits.forEach((f) => { const b = f.el.getBoundingClientRect(); f.y = b.top + b.height / 2 + scrollY - top; });
+  };
+  const draw = () => {
+    metal.style.setProperty('--left', Math.max(0, H - tip.y) + 'px');
+    fits.forEach((f) => {
+      const kind = [...f.el.classList].find((c) => end.has(c)), on = kind ? tip.y >= H - 2 : tip.y >= f.y;
+      if (on === f.on) return; f.on = on;
+      const delay = !on ? 0 : kind === 'feed' ? .12 : kind === 'collar' ? .24 : f.el.classList.contains('cap') ? .16 : 0;
+      const side = f.el.matches('.cap,.collar') ? 10 : 0;
+      gsap.to(f.m, { opacity: +on, x: on ? 0 : side, duration: on ? .35 : .2, delay, ease: 'power2.out', overwrite: true });
+    });
+  };
+  fits.forEach((f) => { if (f.el.matches('.cap,.collar')) gsap.set(f.m, { x: 10 }); });
+  const goal = () => start + (H - start) * Math.min(1, Math.max(0, scrollY / stop));
+  const lay = gsap.quickTo(tip, 'y', { duration: .45, ease: 'power2.out', onUpdate: draw });
+  measure(); draw(); lay(goal());
+  addEventListener('scroll', () => lay(goal()), { passive: true });
+  new ResizeObserver(() => { measure(); lay(goal()); draw(); }).observe(document.querySelector('main'));
+  addEventListener('resize', () => { measure(); lay(goal()); });
+})();
+
+// Text a photo: the picked problem fills in the message and says which photos to take.
+(() => {
+  const box = document.querySelector('.texter'); if (!box) return;
+  const jobs = [...box.querySelectorAll('[data-job]')], shots = box.querySelectorAll('.shots li'), send = box.querySelector('[data-sms]');
+  jobs.forEach((b) => b.addEventListener('click', () => {
+    const [says, one, two] = JSON.parse(b.dataset.job), msg = `${says} ${box.dataset.ask}`;
+    jobs.forEach((j) => j.setAttribute('aria-pressed', j === b));
+    shots[0].textContent = one; shots[1].textContent = two; box.querySelector('.bubble').textContent = msg;
+    send.href = send.href.split('?')[0] + '?&body=' + encodeURIComponent(msg);
+  }));
+})();
