@@ -13,6 +13,18 @@ form?.addEventListener('submit', async (e) => {
   } catch { out.textContent = 'That didn’t go through. Please call instead.'; }
   btn.disabled = false;
 });
+
+// Count taps on call and text links, once per visit for each kind. Sends no details about the visitor.
+(() => {
+  const { taps, site } = document.body.dataset; if (!taps) return;
+  const seen = new Set();
+  const first = (k) => { try { if (sessionStorage.getItem('tap-' + k)) return false; sessionStorage.setItem('tap-' + k, '1'); return true; } catch { return !seen.has(k) && !!seen.add(k); } };
+  document.addEventListener('click', (e) => {
+    const href = e.target.closest?.('a[href^="tel:"],a[href^="sms:"]')?.getAttribute('href'); if (!href) return;
+    const kind = href.startsWith('tel:') ? 'call' : 'text';
+    if (first(kind)) fetch(taps + '/tap', { method: 'POST', mode: 'no-cors', keepalive: true, body: JSON.stringify({ site, kind }) }).catch(() => {});
+  });
+})();
 const picks = [...document.querySelectorAll('[data-pick]')], answers = [...document.querySelectorAll('[data-answer]')];
 picks.forEach((b, i) => b.addEventListener('click', () => {
   picks.forEach((p, n) => p.setAttribute('aria-pressed', n === i));
