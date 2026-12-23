@@ -1,4 +1,7 @@
 document.querySelectorAll('.menu nav a').forEach((a) => a.addEventListener('click', () => a.closest('details').removeAttribute('open')));
+const menu = document.querySelector('.menu');   // a tap outside or the Escape key closes it too
+document.addEventListener('click', (e) => { if (!menu.contains(e.target)) menu.open = false; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.firstElementChild.focus(); } });
 
 const form = document.querySelector('form#book');
 form?.addEventListener('submit', async (e) => {
@@ -34,7 +37,8 @@ picks.forEach((b, i) => b.addEventListener('click', () => {
 // Lay the copper as the visitor scrolls: pencil outline first, metal as the tip passes.
 (() => {
   if (!window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const run = document.querySelector('.run'), metal = run.querySelector('.metal');
+  const run = document.querySelector('.run'); if (!run) return;
+  const metal = run.querySelector('.metal');
   const fits = [...document.querySelectorAll('.fit')].map((el) => ({ el, m: el.querySelector('.metal'), on: false }));
   const end = new Set(['elbow', 'feed', 'collar']);
   gsap.ticker.lagSmoothing(0);          // after a slow frame, catch up instead of falling behind
@@ -76,4 +80,18 @@ picks.forEach((b, i) => b.addEventListener('click', () => {
     shots[0].textContent = one; shots[1].textContent = two; box.querySelector('.bubble').textContent = msg;
     send.href = send.href.split('?')[0] + '?&body=' + encodeURIComponent(msg);
   }));
+})();
+
+// The "street" look: tap a house to read what that customer said.
+(() => {
+  const row = document.querySelector('.nb .row'); if (!row) return;
+  const homes = [...row.querySelectorAll('.home')], soil = document.querySelector('.soil'), told = soil.querySelector('.told-in');
+  const open = (i) => {
+    const [what, quote, who] = JSON.parse(homes[i].dataset.review);
+    homes.forEach((h, n) => h.setAttribute('aria-pressed', n === i));
+    told.querySelector('.what').textContent = what; told.querySelector('blockquote').textContent = `“${quote}”`; told.querySelector('.by').textContent = who;
+    soil.style.setProperty('--at', i);
+    soil.classList.remove('go'); void soil.offsetWidth; soil.classList.add('go');
+  };
+  homes.forEach((h, i) => h.addEventListener('click', () => open(i)));
 })();
